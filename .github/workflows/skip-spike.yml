@@ -52,7 +52,9 @@ jobs:
 
       - name: Export APK (Skip Fuse)
         working-directory: app
-        run: skip export --debug -d ../skip-export --verbose
+        run: |
+          set -o pipefail
+          skip export --debug -d ../skip-export --verbose 2>&1 | tee ../export.log
 
       - name: Loop time + APK inventory
         run: |
@@ -66,4 +68,10 @@ jobs:
         if: always()
         with:
           name: skip-spike-apk
-          path: skip-export/
+          path: |
+            skip-export/
+            export.log
+
+      - name: Failure tail
+        if: failure()
+        run: tail -100 export.log || true
