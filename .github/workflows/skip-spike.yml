@@ -1,0 +1,69 @@
+name: skip-spike
+on:
+  push:
+    branches: '*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    # Pinned runner: Skip Fuse needs macOS + Xcode; the Swift Android SDK
+    # version must match the host Swift, so do not float to macos-latest.
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Record loop start
+        run: echo "LOOP_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - uses: skiptools/actions/setup-skip@v1
+        with:
+          install-swift-android-sdk: 'true'
+
+      - name: Toolchain versions (pin evidence)
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+          skip version || true
+
+      - name: Scaffold Skip Fuse app (official template)
+        run: |
+          skip init --no-build --native-app \
+            --appid=ai.n8torious.skipspike --version 0.1.0 \
+            app SkipSpike
+          ls app/Sources/SkipSpike/
+
+      - name: Overlay spike Swift face
+        run: |
+          cp overlay/ContentView.swift app/Sources/SkipSpike/ContentView.swift
+          cp overlay/RustEngine.swift app/Sources/SkipSpike/RustEngine.swift
+
+      - name: Install Rust Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - name: Build Rust engine into jniLibs
+        run: bash scripts/build-rust.sh app
+
+      - name: Export APK (Skip Fuse)
+        working-directory: app
+        run: skip export --debug -d ../skip-export --verbose
+
+      - name: Loop time + APK inventory
+        run: |
+          echo "Loop seconds: $(( $(date +%s) - LOOP_START ))"
+          find skip-export -type f -exec ls -lh {} \;
+          APK=$(find skip-export -name '*.apk' | head -1)
+          echo "APK=$APK"
+          unzip -l "$APK" | grep -E '\.so$' | head -60
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: skip-spike-apk
+          path: skip-export/
