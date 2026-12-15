@@ -1,4 +1,4 @@
-import SwiftUI
+import SkipFuseUI
 
 /// Slate-like glass card face for the Skip spike: diamond mark, engine
 /// state read from Rust, one toggle, one heartbeat counter.
@@ -52,7 +52,7 @@ struct ContentView: View {
                     Text("Heartbeats in Rust: \(beats)")
                         .foregroundStyle(.white.opacity(0.85))
                     Text(version)
-                        .font(.caption.monospaced())
+                        .font(.caption)
                         .foregroundStyle(.white.opacity(0.6))
                     if let loadError {
                         Text("Rust load failed: \(loadError)")
@@ -73,17 +73,17 @@ struct ContentView: View {
                         active = RustEngine.shared.toggle()
                         beats = RustEngine.shared.heartbeat()
                     }
-                    .buttonStyle(.borderedProminent)
+                    
 
                     Button("Heartbeat") {
                         beats = RustEngine.shared.heartbeat()
                     }
-                    .buttonStyle(.bordered)
+                    
                 }
             }
             .padding(24)
         }
-        .task {
+        .onAppear {
             version = RustEngine.shared.version()
             loadError = RustEngine.shared.loadError
             beats = RustEngine.shared.heartbeat()
